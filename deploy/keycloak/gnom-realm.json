@@ -1,0 +1,101 @@
+{
+  "id": "gnom",
+  "realm": "gnom",
+  "displayName": "gnom Local Development",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "accessTokenLifespan": 3600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "clients": [
+    {
+      "clientId": "gnom-web",
+      "name": "gnom Web Dashboard",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      },
+      "rootUrl": "http://localhost:3000",
+      "baseUrl": "http://localhost:3000",
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:3000/auth/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "protocolMappers": [
+        {
+          "name": "gnom-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "gnom-api",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin@gnom.local",
+      "email": "admin@gnom.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "gnom-dev-admin-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "engineer@gnom.local",
+      "email": "engineer@gnom.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Eli",
+      "lastName": "Engineer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "gnom-dev-engineer-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "viewer@gnom.local",
+      "email": "viewer@gnom.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Val",
+      "lastName": "Viewer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "gnom-dev-viewer-password",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

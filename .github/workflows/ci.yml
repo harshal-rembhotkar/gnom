@@ -1,0 +1,129 @@
+name: gnom CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  rust-quality-and-tests:
+    name: Rust fmt, clippy, integration tests, OpenAPI parity & hygiene
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry & build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install PostgreSQL 17 client tools for backup/restore drill
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common ca-certificates
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Static security & hygiene checks
+        run: |
+          if grep -rn "DISABLE_AUTH" crates/ web/src/; then
+            echo "ERROR: Auth bypass flags are forbidden" >&2
+            exit 1
+          fi
+          if grep -rnE "println!|eprintln!|dbg!" crates/gnom-core/src crates/gnom-db/src crates/gnom-aws/src crates/gnom-cost/src crates/gnom-api/src; then
+            echo "ERROR: stdout/stderr debug macros forbidden in library crates" >&2
+            exit 1
+          fi
+          if grep -rni "[n]ivra" docs/ crates/ web/src/ deploy/ scripts/ Cargo.toml docker-compose*.yml Dockerfile.* .env.example 2>/dev/null; then
+            echo "ERROR: Legacy product naming detected; use gnom everywhere" >&2
+            exit 1
+          fi
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy with -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Run full workspace unit, RLS, job recovery, wiremock & backup/restore tests
+        env:
+          GNOM_TEST_ADMIN_DATABASE_URL: postgres://postgres:postgres_ci_password@127.0.0.1:5432/postgres
+        run: cargo test --workspace --all-features
+
+      - name: Verify OpenAPI specification parity
+        run: |
+          cargo run -q -p gnom-cli -- openapi > /tmp/openapi.generated.json
+          diff -u openapi.json /tmp/openapi.generated.json
+
+  rust-security-audit:
+    name: Cargo Deny & Cargo Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          arguments: --all-features
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  web-build:
+    name: Next.js typecheck & production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  docker-build:
+    name: Validate Docker images build cleanly
+    runs-on: ubuntu-latest
+    needs: [rust-quality-and-tests, web-build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.backend
+          push: false
+          tags: gnom-backend:ci
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.web
+          push: false
+          tags: gnom-web:ci

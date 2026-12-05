@@ -1,0 +1,2546 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "gnom Cloud Cost Intelligence API",
+    "description": "Production multi-tenant AWS cloud cost intelligence REST API (Milestone 1). Financial quantities are encoded as exact Decimal strings.",
+    "contact": {
+      "name": "gnom Contributors"
+    },
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/accounts": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "list_accounts_handler",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of connected cloud accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "create_account_handler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "AWS account verified, connected, and 12-month backfill job enqueued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateAccountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Onboarding intent not found or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate account or Idempotency-Key conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AWS STS/Cost Explorer verification failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/accounts/onboarding-intent": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "create_onboarding_intent_handler",
+        "responses": {
+          "201": {
+            "description": "Generated 256-bit ExternalId and Tier 0 Terraform/CloudFormation templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingIntentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "get_account_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Cloud account UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cloud account detail with linked accounts and recent runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Cloud account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/ingestion-runs": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "list_ingestion_runs_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Cloud account UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of ingestion runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionRunListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/sync": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "trigger_sync_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Cloud account UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriggerSyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Sync job enqueued or deduplicated against an in-flight sync",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriggerSyncResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency-Key payload conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Tenant concurrent sync quota exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/test-connection": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "test_account_connection_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Cloud account UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connection probe succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestConnectionResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AWS AssumeRole or Cost Explorer check failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/costs/breakdown": {
+      "get": {
+        "tags": [
+          "Costs"
+        ],
+        "operationId": "get_breakdown_handler",
+        "parameters": [
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "cost_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CostBasis"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "cloud_account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sub_account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "service_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "region_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated cost breakdown by service, account, region, or charge_category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostBreakdownResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or unsupported M1 3-way filter error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/costs/export.csv": {
+      "get": {
+        "tags": [
+          "Costs"
+        ],
+        "operationId": "export_costs_csv_handler",
+        "parameters": [
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "cost_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CostBasis"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "cloud_account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sub_account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "service_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "region_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV breakdown export with Decimal-formatted values",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/costs/summary": {
+      "get": {
+        "tags": [
+          "Costs"
+        ],
+        "operationId": "get_summary_handler",
+        "parameters": [
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "cost_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CostBasis"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "cloud_account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deterministic spend summary with period delta, forecast, top services/accounts, and reconciliation badge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostSummaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/costs/timeseries": {
+      "get": {
+        "tags": [
+          "Costs"
+        ],
+        "operationId": "get_timeseries_handler",
+        "parameters": [
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "cost_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CostBasis"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "cloud_account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sub_account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "service_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "region_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daily cost timeseries using Decimal precision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostTimeseriesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or unsupported M1 3-way filter error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/jobs/dead-letter": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "list_dead_letter_handler",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated dead-letter jobs for the tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadLetterJobListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (requires finops_admin or org_admin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/jobs/{id}/replay": {
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "replay_dead_letter_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Dead-letter job UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dead-letter job re-queued for execution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (requires finops_admin or org_admin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Dead-letter job not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "description": "Authenticated user profile and tenant memberships",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tenants": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "operationId": "create_tenant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Organization created and caller assigned org_admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Slug already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "healthz",
+        "responses": {
+          "200": {
+            "description": "Service liveness OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "readyz",
+        "responses": {
+          "200": {
+            "description": "Service readiness OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountDetailResponse": {
+        "type": "object",
+        "required": [
+          "account",
+          "linked_accounts",
+          "recent_ingestion_runs"
+        ],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CloudAccount"
+          },
+          "linked_accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedAccount"
+            }
+          },
+          "recent_ingestion_runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngestionRun"
+            }
+          }
+        }
+      },
+      "AccountListResponse": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CloudAccount"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BreakdownItem": {
+        "type": "object",
+        "required": [
+          "key",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "share_pct": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Percentage share of total spend (`0.00` to `100.00`), rounded to 2 decimal places."
+          }
+        }
+      },
+      "CloudAccount": {
+        "type": "object",
+        "description": "Connected cloud account metadata. Never holds long-term cloud access keys.",
+        "required": [
+          "id",
+          "tenant_id",
+          "provider",
+          "display_name",
+          "external_account_id",
+          "role_arn",
+          "permission_tier",
+          "has_organizations_access",
+          "export_config",
+          "sync_status",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "export_config": {},
+          "external_account_id": {
+            "type": "string"
+          },
+          "has_organizations_access": {
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/CloudAccountId"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_synced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "permission_tier": {
+            "$ref": "#/components/schemas/PermissionTier"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/CloudProvider"
+          },
+          "role_arn": {
+            "type": "string"
+          },
+          "sync_status": {
+            "$ref": "#/components/schemas/SyncStatus"
+          },
+          "tenant_id": {
+            "$ref": "#/components/schemas/TenantId"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CloudAccountId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Unique connected cloud account identifier."
+      },
+      "CloudProvider": {
+        "type": "string",
+        "description": "Supported cloud providers (AWS in M1; schema & traits ready for GCP/Azure).",
+        "enum": [
+          "aws",
+          "gcp",
+          "azure"
+        ]
+      },
+      "CostBasis": {
+        "type": "string",
+        "description": "Explicit cost basis selector. Never silently conflated.",
+        "enum": [
+          "unblended",
+          "amortized",
+          "net_amortized",
+          "list"
+        ]
+      },
+      "CostBreakdownResponse": {
+        "type": "object",
+        "required": [
+          "start_date",
+          "end_date",
+          "group_by",
+          "cost_basis",
+          "source_type",
+          "slice_type",
+          "reconciliation_status",
+          "total_spend",
+          "items"
+        ],
+        "properties": {
+          "cost_basis": {
+            "$ref": "#/components/schemas/CostBasis"
+          },
+          "currency_code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_as_of": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "group_by": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "reconciliation_status": {
+            "$ref": "#/components/schemas/ReconciliationStatus"
+          },
+          "slice_type": {
+            "$ref": "#/components/schemas/CostSliceType"
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/CostSourceType"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "total_spend": {
+            "type": "string"
+          }
+        }
+      },
+      "CostSliceType": {
+        "type": "string",
+        "description": "Discriminator preventing double-counting across Cost Explorer's 2-dimension slices.",
+        "enum": [
+          "account_service",
+          "service_region",
+          "charge_category",
+          "org_total",
+          "full_line_item"
+        ]
+      },
+      "CostSourceType": {
+        "type": "string",
+        "description": "Billing ingestion source format.",
+        "enum": [
+          "aws_cost_explorer",
+          "aws_focus12",
+          "aws_cur20"
+        ]
+      },
+      "CostSummaryResponse": {
+        "type": "object",
+        "required": [
+          "start_date",
+          "end_date",
+          "cost_basis",
+          "source_type",
+          "reconciliation_status",
+          "total_spend",
+          "period_delta",
+          "top_services",
+          "top_accounts"
+        ],
+        "properties": {
+          "cost_basis": {
+            "$ref": "#/components/schemas/CostBasis"
+          },
+          "currency_code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_as_of": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "mtd_forecast": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ForecastEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period_delta": {
+            "$ref": "#/components/schemas/PeriodDelta"
+          },
+          "reconciliation_status": {
+            "$ref": "#/components/schemas/ReconciliationStatus"
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/CostSourceType"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "top_accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            }
+          },
+          "top_services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakdownItem"
+            }
+          },
+          "total_spend": {
+            "type": "string"
+          }
+        }
+      },
+      "CostTimeseriesResponse": {
+        "type": "object",
+        "required": [
+          "start_date",
+          "end_date",
+          "cost_basis",
+          "source_type",
+          "slice_type",
+          "reconciliation_status",
+          "points"
+        ],
+        "properties": {
+          "cost_basis": {
+            "$ref": "#/components/schemas/CostBasis"
+          },
+          "currency_code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_as_of": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyCostPoint"
+            }
+          },
+          "reconciliation_status": {
+            "$ref": "#/components/schemas/ReconciliationStatus"
+          },
+          "slice_type": {
+            "$ref": "#/components/schemas/CostSliceType"
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/CostSourceType"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "CreateAccountRequest": {
+        "type": "object",
+        "required": [
+          "intent_id",
+          "display_name",
+          "role_arn"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "intent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role_arn": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateAccountResponse": {
+        "type": "object",
+        "required": [
+          "account",
+          "probe",
+          "linked_accounts_discovered"
+        ],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CloudAccount"
+          },
+          "backfill_job": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JobRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linked_accounts_discovered": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "probe": {
+            "$ref": "#/components/schemas/PermissionProbeResult"
+          }
+        }
+      },
+      "CreateTenantRequest": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "CurrencyCode": {
+        "type": "string",
+        "description": "Validated ISO 4217 three-letter currency code (e.g., `USD`)."
+      },
+      "DailyCostPoint": {
+        "type": "object",
+        "required": [
+          "date",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "DeadLetterJobListResponse": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobRecord"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "FieldError": {
+        "type": "object",
+        "description": "Structured field-level validation error.",
+        "required": [
+          "field",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ForecastEstimate": {
+        "type": "object",
+        "required": [
+          "daily_run_rate",
+          "forecasted_month_total",
+          "elapsed_days",
+          "days_in_month"
+        ],
+        "properties": {
+          "daily_run_rate": {
+            "type": "string"
+          },
+          "days_in_month": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "elapsed_days": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "forecasted_month_total": {
+            "type": "string"
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "service"
+        ],
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "IngestionRun": {
+        "type": "object",
+        "required": [
+          "id",
+          "tenant_id",
+          "cloud_account_id",
+          "source_type",
+          "run_kind",
+          "window_start",
+          "window_end",
+          "status",
+          "reconciliation_status",
+          "rows_processed",
+          "started_at"
+        ],
+        "properties": {
+          "cloud_account_id": {
+            "$ref": "#/components/schemas/CloudAccountId"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/IngestionRunId"
+          },
+          "manifest_etag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reconciliation_details": {},
+          "reconciliation_status": {
+            "$ref": "#/components/schemas/ReconciliationStatus"
+          },
+          "rows_processed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "run_kind": {
+            "$ref": "#/components/schemas/IngestionRunKind"
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/CostSourceType"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IngestionRunStatus"
+          },
+          "tenant_id": {
+            "$ref": "#/components/schemas/TenantId"
+          },
+          "window_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "window_start": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "IngestionRunId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Unique billing ingestion run identifier."
+      },
+      "IngestionRunKind": {
+        "type": "string",
+        "description": "Ingestion run execution kind.",
+        "enum": [
+          "backfill",
+          "incremental",
+          "restatement"
+        ]
+      },
+      "IngestionRunListResponse": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngestionRun"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "IngestionRunStatus": {
+        "type": "string",
+        "description": "Ingestion run status.",
+        "enum": [
+          "running",
+          "completed",
+          "failed"
+        ]
+      },
+      "JobId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Unique background job identifier."
+      },
+      "JobRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "tenant_id",
+          "job_type",
+          "payload",
+          "status",
+          "attempts",
+          "max_attempts",
+          "run_after",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dedupe_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/JobId"
+          },
+          "job_type": {
+            "type": "string"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lease_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "locked_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "payload": {},
+          "run_after": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "tenant_id": {
+            "$ref": "#/components/schemas/TenantId"
+          },
+          "traceparent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "JobStatus": {
+        "type": "string",
+        "description": "Durable background job lifecycle states.",
+        "enum": [
+          "queued",
+          "running",
+          "succeeded",
+          "dead_letter"
+        ]
+      },
+      "LinkedAccount": {
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "cloud_account_id",
+          "sub_account_id",
+          "account_name",
+          "status",
+          "discovered_at"
+        ],
+        "properties": {
+          "account_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "cloud_account_id": {
+            "$ref": "#/components/schemas/CloudAccountId"
+          },
+          "discovered_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sub_account_id": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "$ref": "#/components/schemas/TenantId"
+          }
+        }
+      },
+      "MeResponse": {
+        "type": "object",
+        "required": [
+          "user",
+          "memberships"
+        ],
+        "properties": {
+          "memberships": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMembership"
+            }
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "OnboardingIntentResponse": {
+        "type": "object",
+        "required": [
+          "intent_id",
+          "provider",
+          "permission_tier",
+          "expires_at",
+          "templates"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "intent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "permission_tier": {
+            "$ref": "#/components/schemas/PermissionTier"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/CloudProvider"
+          },
+          "templates": {
+            "$ref": "#/components/schemas/OnboardingTemplates"
+          }
+        }
+      },
+      "OnboardingTemplates": {
+        "type": "object",
+        "required": [
+          "permission_tier",
+          "host_aws_account_id",
+          "external_id",
+          "terraform_hcl",
+          "cloudformation_yaml"
+        ],
+        "properties": {
+          "cloudformation_yaml": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "host_aws_account_id": {
+            "type": "string"
+          },
+          "permission_tier": {
+            "type": "string"
+          },
+          "terraform_hcl": {
+            "type": "string"
+          }
+        }
+      },
+      "PeriodDelta": {
+        "type": "object",
+        "required": [
+          "current_total",
+          "prior_total",
+          "abs_delta"
+        ],
+        "properties": {
+          "abs_delta": {
+            "type": "string"
+          },
+          "current_total": {
+            "type": "string"
+          },
+          "pct_delta": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`None` when `prior_total == 0` to avoid misleading infinite percentages."
+          },
+          "prior_total": {
+            "type": "string"
+          }
+        }
+      },
+      "PermissionProbeResult": {
+        "type": "object",
+        "required": [
+          "caller_arn",
+          "aws_account_id",
+          "has_cost_explorer",
+          "has_organizations",
+          "warnings"
+        ],
+        "properties": {
+          "aws_account_id": {
+            "type": "string"
+          },
+          "caller_arn": {
+            "type": "string"
+          },
+          "has_cost_explorer": {
+            "type": "boolean"
+          },
+          "has_organizations": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PermissionTier": {
+        "type": "string",
+        "description": "AWS least-privilege IAM permission tiers.",
+        "enum": [
+          "tier0_billing_ro",
+          "tier1_data_exports_ro",
+          "tier2_resource_intelligence_ro",
+          "tier3_execution_opt_in"
+        ]
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "description": "RFC 7807 `application/problem+json` response body.",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            }
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadinessResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "database"
+        ],
+        "properties": {
+          "database": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ReconciliationStatus": {
+        "type": "string",
+        "description": "Financial reconciliation status. `Verified` is set ONLY when all checks pass.",
+        "enum": [
+          "pending",
+          "verified",
+          "mismatch",
+          "incomplete"
+        ]
+      },
+      "Role": {
+        "type": "string",
+        "description": "Organization-scoped RBAC role.",
+        "enum": [
+          "viewer",
+          "engineer",
+          "finops_admin",
+          "org_admin"
+        ]
+      },
+      "SyncMode": {
+        "type": "string",
+        "enum": [
+          "incremental",
+          "backfill"
+        ]
+      },
+      "SyncStatus": {
+        "type": "string",
+        "description": "Account connection & synchronization lifecycle status.",
+        "enum": [
+          "pending",
+          "syncing",
+          "healthy",
+          "degraded",
+          "auth_error"
+        ]
+      },
+      "Tenant": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "$ref": "#/components/schemas/TenantId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "TenantId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Unique tenant / organization identifier."
+      },
+      "TenantMembership": {
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "tenant_slug",
+          "tenant_name",
+          "user_id",
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "tenant_id": {
+            "$ref": "#/components/schemas/TenantId"
+          },
+          "tenant_name": {
+            "type": "string"
+          },
+          "tenant_slug": {
+            "type": "string"
+          },
+          "user_id": {
+            "$ref": "#/components/schemas/UserId"
+          }
+        }
+      },
+      "TestConnectionResponse": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "sync_status",
+          "probe"
+        ],
+        "properties": {
+          "account_id": {
+            "$ref": "#/components/schemas/CloudAccountId"
+          },
+          "probe": {
+            "$ref": "#/components/schemas/PermissionProbeResult"
+          },
+          "sync_status": {
+            "$ref": "#/components/schemas/SyncStatus"
+          }
+        }
+      },
+      "TriggerSyncRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/SyncMode"
+          }
+        }
+      },
+      "TriggerSyncResponse": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "mode",
+          "deduplicated"
+        ],
+        "properties": {
+          "account_id": {
+            "$ref": "#/components/schemas/CloudAccountId"
+          },
+          "deduplicated": {
+            "type": "boolean"
+          },
+          "job": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JobRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SyncMode"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "required": [
+          "id",
+          "oidc_subject",
+          "email",
+          "display_name",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "oidc_subject": {
+            "type": "string"
+          }
+        }
+      },
+      "UserId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Unique internal user identifier."
+      }
+    },
+    "securitySchemes": {
+      "bearer_auth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "OIDC JWT signed by configured IdP (Keycloak in local dev, standards-compliant OIDC in production)"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Liveness and readiness endpoints"
+    },
+    {
+      "name": "Identity",
+      "description": "OIDC user profile and organization management"
+    },
+    {
+      "name": "Accounts",
+      "description": "Least-privilege AWS AssumeRole onboarding and sync controls"
+    },
+    {
+      "name": "Costs",
+      "description": "Deterministic Decimal cost analytics and CSV exports"
+    },
+    {
+      "name": "Operations",
+      "description": "Dead-letter job inspection and replay"
+    }
+  ]
+}

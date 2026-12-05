@@ -1,0 +1,76 @@
+# Production Docker Compose profile (external managed PostgreSQL 17 + external HTTPS OIDC IdP).
+# Inject all secrets from your secret manager; never commit real credentials.
+
+services:
+  gnom-migrate:
+    image: ${GNOM_BACKEND_IMAGE:?Set GNOM_BACKEND_IMAGE}
+    command: ["migrate"]
+    environment:
+      GNOM_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set non-superuser gnom_app DATABASE_URL with TLS}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set migrator MIGRATION_DATABASE_URL with TLS}
+      GNOM_OIDC_ISSUER_URL: ${GNOM_OIDC_ISSUER_URL:?Set HTTPS OIDC issuer}
+      GNOM_OIDC_AUDIENCE: ${GNOM_OIDC_AUDIENCE:-gnom-api}
+      GNOM_AWS_HOST_ACCOUNT_ID: ${GNOM_AWS_HOST_ACCOUNT_ID:?Set 12-digit AWS host account ID}
+    restart: "no"
+
+  gnom-api:
+    image: ${GNOM_BACKEND_IMAGE:?Set GNOM_BACKEND_IMAGE}
+    command: ["api"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "8080:8080"
+      - "127.0.0.1:9090:9090"
+    environment:
+      GNOM_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set non-superuser gnom_app DATABASE_URL with TLS}
+      GNOM_API_BIND: 0.0.0.0:8080
+      GNOM_METRICS_BIND: 0.0.0.0:9090
+      GNOM_OIDC_ISSUER_URL: ${GNOM_OIDC_ISSUER_URL:?Set HTTPS OIDC issuer}
+      GNOM_OIDC_AUDIENCE: ${GNOM_OIDC_AUDIENCE:-gnom-api}
+      GNOM_CORS_ALLOWED_ORIGINS: ${GNOM_CORS_ALLOWED_ORIGINS:?Set explicit HTTPS origin}
+      GNOM_AWS_HOST_ACCOUNT_ID: ${GNOM_AWS_HOST_ACCOUNT_ID:?Set 12-digit AWS host account ID}
+      GNOM_AWS_REGION: ${GNOM_AWS_REGION:-us-east-1}
+      GNOM_OTEL_EXPORTER_OTLP_ENDPOINT: ${GNOM_OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      GNOM_RATE_LIMIT_PERIOD_MS: ${GNOM_RATE_LIMIT_PERIOD_MS:-100}
+      GNOM_RATE_LIMIT_BURST: ${GNOM_RATE_LIMIT_BURST:-40}
+      RUST_LOG: info
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/readyz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  gnom-worker:
+    image: ${GNOM_BACKEND_IMAGE:?Set GNOM_BACKEND_IMAGE}
+    command: ["worker"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      GNOM_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set non-superuser gnom_app DATABASE_URL with TLS}
+      GNOM_OIDC_ISSUER_URL: ${GNOM_OIDC_ISSUER_URL:?Set HTTPS OIDC issuer}
+      GNOM_OIDC_AUDIENCE: ${GNOM_OIDC_AUDIENCE:-gnom-api}
+      GNOM_AWS_HOST_ACCOUNT_ID: ${GNOM_AWS_HOST_ACCOUNT_ID:?Set 12-digit AWS host account ID}
+      GNOM_AWS_REGION: ${GNOM_AWS_REGION:-us-east-1}
+      GNOM_OTEL_EXPORTER_OTLP_ENDPOINT: ${GNOM_OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      GNOM_WORKER_CONCURRENCY: ${GNOM_WORKER_CONCURRENCY:-4}
+      GNOM_WORKER_LEASE_SECONDS: ${GNOM_WORKER_LEASE_SECONDS:-90}
+      GNOM_DAILY_CE_QUOTA_PER_ACCOUNT: ${GNOM_DAILY_CE_QUOTA_PER_ACCOUNT:-200}
+      RUST_LOG: info
+    restart: unless-stopped
+
+  gnom-web:
+    image: ${GNOM_WEB_IMAGE:?Set GNOM_WEB_IMAGE}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
